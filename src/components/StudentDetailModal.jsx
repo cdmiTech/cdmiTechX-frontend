@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Eye, FileText, BarChart2, X, Book, User, Calendar, Clock, ChevronRight } from 'lucide-react';
 import { format, parseISO, differenceInDays } from 'date-fns';
 import api from '../utils/api';
+import { mergeStudentLanguages } from '../utils/languageUtils';
 
 const StudentDetailModal = ({ student, onClose }) => {
     const [activeTab, setActiveTab] = useState('submission'); // 'submission', 'report', 'cpc'
@@ -413,15 +414,9 @@ const StudentDetailModal = ({ student, onClose }) => {
 
     const getAvailableLanguages = () => {
         const langMap = new Map();
-        if (Array.isArray(student?.allowedLanguageIds)) {
-            student.allowedLanguageIds.forEach(l => {
-                if (l && typeof l === 'object' && l._id) {
-                    langMap.set(String(l._id), l);
-                } else if (l) {
-                    langMap.set(String(l), { _id: String(l), name: 'Language' });
-                }
-            });
-        }
+        mergeStudentLanguages(student?.allowedLanguageIds, student?.extraLanguageIds).forEach(l => {
+            langMap.set(String(l._id), l);
+        });
         if (Array.isArray(reports)) {
             reports.forEach(r => {
                 if (r.languageId && (r.languageId._id || r.languageId)) {

@@ -34,6 +34,7 @@ const CompletedStudents = () => {
     const [detailStudent, setDetailStudent] = useState(null);
     const [isLangModalOpen, setIsLangModalOpen] = useState(false);
     const [selectedAllowedLanguages, setSelectedAllowedLanguages] = useState([]);
+    const [selectedExtraLanguages, setSelectedExtraLanguages] = useState([]);
 
     const fetchCompletedStudents = async (facultyId) => {
         try {
@@ -168,6 +169,7 @@ const CompletedStudents = () => {
                         onClick={(e) => {
                             e.stopPropagation();
                             setSelectedAllowedLanguages(row.allowedLanguageIds || []);
+                            setSelectedExtraLanguages(row.extraLanguageIds || []);
                             setIsLangModalOpen(true);
                         }}
                         title="View allowed languages"
@@ -293,6 +295,24 @@ const CompletedStudents = () => {
                                     <span className="font-semibold text-gray-800">{lang.name}</span>
                                 </div>
                             ))}
+                        </div>
+                    )}
+                    {selectedExtraLanguages.length > 0 && (
+                        <div className="pt-3 border-t border-gray-100 space-y-2">
+                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Extra Languages</p>
+                            <div className="grid grid-cols-1 gap-2">
+                                {selectedExtraLanguages.map((lang, idx) => (
+                                    <div
+                                        key={lang._id || idx}
+                                        className="flex items-center gap-3 p-3 bg-emerald-50/50 border border-emerald-100 rounded-xl"
+                                    >
+                                        <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white text-xs font-bold">
+                                            {idx + 1}
+                                        </div>
+                                        <span className="font-semibold text-gray-800">{lang.name}</span>
+                                    </div>
+                                ))}
+                            </div>
                         </div>
                     )}
                 </div>

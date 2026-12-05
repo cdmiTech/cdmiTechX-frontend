@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { format, differenceInDays, parseISO } from 'date-fns';
 import api from '../utils/api';
 import { ArrowLeft, User, Book, Calendar, Clock } from 'lucide-react';
+import { mergeStudentLanguages } from '../utils/languageUtils';
 
 const CPCTable = () => {
     const { languageId } = useParams();
@@ -26,8 +27,12 @@ const CPCTable = () => {
                 const allReps = reportsRes.data.data || [];
                 setAllReports(allReps);
 
-                // Find current language
-                const lang = profileRes.data.allowedLanguageIds?.find(l => l._id === languageId);
+                // Find current language (from course-allowed or extra languages)
+                const allStudentLanguages = mergeStudentLanguages(
+                    profileRes.data.allowedLanguageIds,
+                    profileRes.data.extraLanguageIds
+                );
+                const lang = allStudentLanguages.find(l => l._id === languageId);
                 setLanguage(lang);
 
                 // Filter reports for this language

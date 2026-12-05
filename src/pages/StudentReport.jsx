@@ -4,6 +4,7 @@ import 'react-calendar/dist/Calendar.css';
 import { format, isSameDay, parseISO } from 'date-fns';
 import api from '../utils/api';
 import AuthContext from '../context/AuthContext';
+import { mergeStudentLanguages } from '../utils/languageUtils';
 import Modal from '../components/Modal';
 import { FileText, Calendar as CalendarIcon, CheckCircle, AlertCircle, ChevronDown, ChevronRight, Layers, Clock, BookOpen, Keyboard } from 'lucide-react';
 import { toast } from 'react-toastify';
@@ -42,7 +43,10 @@ const StudentReport = () => {
                 ]);
                 setStudentData(profileRes.data);
                 setReports(reportsRes.data.data);
-                setLanguages(profileRes.data.allowedLanguageIds || []);
+                setLanguages(mergeStudentLanguages(
+                    profileRes.data.allowedLanguageIds,
+                    profileRes.data.extraLanguageIds
+                ));
             } catch (error) {
                 console.error('Error fetching data:', error);
                 toast.error('Failed to load report data');

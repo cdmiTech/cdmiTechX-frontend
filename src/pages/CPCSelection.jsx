@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../utils/api';
 import { BookOpen } from 'lucide-react';
+import { mergeStudentLanguages } from '../utils/languageUtils';
 
 const CPCSelection = () => {
     const [studentData, setStudentData] = useState(null);
@@ -30,7 +31,7 @@ const CPCSelection = () => {
         );
     }
 
-    const allowedLanguages = studentData?.allowedLanguageIds || [];
+    const allowedLanguages = mergeStudentLanguages(studentData?.allowedLanguageIds, studentData?.extraLanguageIds);
 
     return (
         <div className="p-4 sm:p-8 bg-gray-50 min-h-screen">

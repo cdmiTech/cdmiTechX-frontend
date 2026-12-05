@@ -1,6 +1,7 @@
 import { useState, useEffect, useContext } from 'react';
 import api from '../utils/api';
 import AuthContext from '../context/AuthContext';
+import { mergeStudentLanguages } from '../utils/languageUtils';
 import { ChevronDown, ChevronRight, Upload, ArrowLeft, Download } from 'lucide-react';
 import Modal from '../components/Modal';
 
@@ -232,7 +233,7 @@ const MyWorkbook = () => {
 
     if (!studentData) return <div>Loading Profile...</div>;
 
-    const allowedLanguages = studentData.allowedLanguageIds || [];
+    const allowedLanguages = mergeStudentLanguages(studentData.allowedLanguageIds, studentData.extraLanguageIds);
 
     // Step 1: Language List
     if (!selectedLanguage) {

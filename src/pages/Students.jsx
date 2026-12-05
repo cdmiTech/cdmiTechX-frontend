@@ -3,7 +3,7 @@ import api from '../utils/api';
 import DataTable from '../components/DataTable';
 import Modal from '../components/Modal';
 import Pagination from '../components/Pagination';
-import { Plus, Eye, CheckCircle, List, GraduationCap } from 'lucide-react';
+import { Plus, Eye, CheckCircle, List, GraduationCap, ChevronDown, ChevronUp } from 'lucide-react';
 import StudentDetailModal from '../components/StudentDetailModal';
 import { toast } from 'react-toastify';
 
@@ -36,6 +36,8 @@ const Students = () => {
     const [detailStudent, setDetailStudent] = useState(null);
     const [isLangModalOpen, setIsLangModalOpen] = useState(false);
     const [selectedAllowedLanguages, setSelectedAllowedLanguages] = useState([]);
+    const [selectedExtraLanguages, setSelectedExtraLanguages] = useState([]);
+    const [showExtraLanguages, setShowExtraLanguages] = useState(false);
 
     const initialFormState = {
         name: '',
@@ -46,6 +48,7 @@ const Students = () => {
         parentContact: '',
         courseId: '',
         allowedLanguageIds: [],
+        extraLanguageIds: [],
         panel: 'live'
         // facultyId is NOT in initialFormState intentionally (only shown in edit modal)
     };
@@ -107,23 +110,33 @@ const Students = () => {
 
     const handleChange = (e) => {
         const { name, value } = e.target;
+        if (name === 'courseId') {
+            const nextCourse = courses.find(c => c._id === value);
+            const nextCourseLangIds = (nextCourse?.allowedLanguageIds || []).map(al => String(al._id || al));
+            setFormData(prev => ({
+                ...prev,
+                courseId: value,
+                extraLanguageIds: (prev.extraLanguageIds || []).filter(id => !nextCourseLangIds.includes(String(id)))
+            }));
+            return;
+        }
         setFormData({ ...formData, [name]: value });
     };
 
-    const handleLanguageToggle = (langId) => {
-        const currentAllowed = formData.allowedLanguageIds || [];
-        if (currentAllowed.includes(langId)) {
-            setFormData({
-                ...formData,
-                allowedLanguageIds: currentAllowed.filter(id => id !== langId)
-            });
-        } else {
-            setFormData({
-                ...formData,
-                allowedLanguageIds: [...currentAllowed, langId]
-            });
-        }
+    const toggleLanguageField = (field, langId) => {
+        const current = formData[field] || [];
+        const updated = current.includes(langId)
+            ? current.filter(id => id !== langId)
+            : [...current, langId];
+        setFormData({
+            ...formData,
+            [field]: updated
+        });
     };
+
+    const handleLanguageToggle = (langId) => toggleLanguageField('allowedLanguageIds', langId);
+
+    const handleExtraLanguageToggle = (langId) => toggleLanguageField('extraLanguageIds', langId);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -133,6 +146,13 @@ const Students = () => {
                 // Don't send password if empty (backend handles this check)
                 const dataToSend = { ...formData };
                 if (!dataToSend.password) delete dataToSend.password;
+
+                // Ensure extraLanguageIds does not overlap with the selected course's languages
+                const selectedCourse = courses.find(c => c._id === dataToSend.courseId);
+                const courseLangIds = (selectedCourse?.allowedLanguageIds || []).map(al => String(al._id || al));
+                dataToSend.extraLanguageIds = (dataToSend.extraLanguageIds || []).filter(
+                    id => !courseLangIds.includes(String(id))
+                );
 
                 await api.put(`/students/${currentStudent._id}`, dataToSend);
                 toast.success('Student updated successfully');
@@ -183,6 +203,7 @@ const Students = () => {
                 parentContact: student.parentContact || '',
                 courseId: student.courseId?._id || student.courseId || '',
                 allowedLanguageIds: (student.allowedLanguageIds || []).map(l => l._id || l),
+                extraLanguageIds: (student.extraLanguageIds || []).map(l => l._id || l),
                 facultyId: student.facultyId?._id || student.facultyId || '',
                 panel: student.panel || 'live'
             });
@@ -190,6 +211,7 @@ const Students = () => {
             setCurrentStudent(null);
             setFormData(initialFormState);
         }
+        setShowExtraLanguages(false);
         setIsModalOpen(true);
     };
 
@@ -197,6 +219,7 @@ const Students = () => {
         setIsModalOpen(false);
         setCurrentStudent(null);
         setFormData(initialFormState);
+        setShowExtraLanguages(false);
     };
 
     // Filter students by name (client-side, across all loaded students)
@@ -316,6 +339,7 @@ const Students = () => {
                         onClick={(e) => {
                             e.stopPropagation();
                             setSelectedAllowedLanguages(row.allowedLanguageIds || []);
+                            setSelectedExtraLanguages(row.extraLanguageIds || []);
                             setIsLangModalOpen(true);
                         }}
                         title="View allowed languages"
@@ -547,6 +571,55 @@ const Students = () => {
                         </div>
                     </div>
 
+                    {/* Add Extra Language: Languages outside the student's course */}
+                    <div>
+                        <button
+                            type="button"
+                            onClick={() => setShowExtraLanguages(prev => !prev)}
+                            className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-md transition-colors"
+                        >
+                            <span className="flex items-center gap-2">
+                                <Plus className="w-4 h-4" />
+                                Add Extra Language
+                                {(formData.extraLanguageIds || []).length > 0 && (
+                                    <span className="px-2 py-0.5 text-xs font-semibold bg-indigo-600 text-white rounded-full">
+                                        {(formData.extraLanguageIds || []).length} selected
+                                    </span>
+                                )}
+                            </span>
+                            {showExtraLanguages ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                        </button>
+
+                        {showExtraLanguages && (() => {
+                            const selectedCourse = courses.find(c => c._id === formData.courseId);
+                            const extraLanguages = formData.courseId
+                                ? languages.filter(lang => !selectedCourse?.allowedLanguageIds?.some(al => (al._id || al) === lang._id))
+                                : [];
+
+                            return (
+                                <div className="mt-2 grid grid-cols-2 gap-2 border border-indigo-100 bg-indigo-50/30 p-3 rounded-md max-h-40 overflow-y-auto">
+                                    {extraLanguages.map(lang => (
+                                        <label key={lang._id} className="flex items-center space-x-2 cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                checked={(formData.extraLanguageIds || []).includes(lang._id)}
+                                                onChange={() => handleExtraLanguageToggle(lang._id)}
+                                                className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
+                                            />
+                                            <span className="text-sm text-gray-700">{lang.name}</span>
+                                        </label>
+                                    ))}
+                                    {formData.courseId && extraLanguages.length === 0 && (
+                                        <p className="text-xs text-gray-500 col-span-2">All languages are already part of this course.</p>
+                                    )}
+                                    {!formData.courseId && (
+                                        <p className="text-xs text-gray-500 col-span-2">Select a course first.</p>
+                                    )}
+                                </div>
+                            );
+                        })()}
+                    </div>
+
                     {/* Faculty select — only shown in Edit mode (or if admin is assigning) */}
                     {(currentStudent || getLoggedInUser()?.role === 'admin') && (
                         <div>
@@ -597,20 +670,38 @@ const Students = () => {
                 onClose={() => setIsLangModalOpen(false)}
                 title="Allowed Languages"
             >
-                {selectedAllowedLanguages?.length > 0 ? (
-                    <div className="flex flex-wrap gap-2">
-                        {selectedAllowedLanguages.map(lang => (
-                            <span
-                                key={lang._id || lang}
-                                className="inline-flex items-center px-3 py-1.5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-medium"
-                            >
-                                {lang?.name || lang}
-                            </span>
-                        ))}
-                    </div>
-                ) : (
-                    <p className="text-sm text-gray-500">No languages are assigned to this student.</p>
-                )}
+                <div className="space-y-4">
+                    {selectedAllowedLanguages?.length > 0 ? (
+                        <div className="flex flex-wrap gap-2">
+                            {selectedAllowedLanguages.map(lang => (
+                                <span
+                                    key={lang._id || lang}
+                                    className="inline-flex items-center px-3 py-1.5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-medium"
+                                >
+                                    {lang?.name || lang}
+                                </span>
+                            ))}
+                        </div>
+                    ) : (
+                        <p className="text-sm text-gray-500">No languages are assigned to this student.</p>
+                    )}
+
+                    {selectedExtraLanguages?.length > 0 && (
+                        <div className="pt-3 border-t border-gray-100">
+                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Extra Languages</p>
+                            <div className="flex flex-wrap gap-2">
+                                {selectedExtraLanguages.map(lang => (
+                                    <span
+                                        key={lang._id || lang}
+                                        className="inline-flex items-center px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-medium"
+                                    >
+                                        {lang?.name || lang}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
             </Modal>
         </div>
     );
