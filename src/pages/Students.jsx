@@ -3,7 +3,7 @@ import api from '../utils/api';
 import DataTable from '../components/DataTable';
 import Modal from '../components/Modal';
 import Pagination from '../components/Pagination';
-import { Plus, Eye, CheckCircle, List, GraduationCap, ChevronDown, ChevronUp } from 'lucide-react';
+import { Plus, Eye, CheckCircle, List, GraduationCap, ChevronDown, ChevronUp, Search } from 'lucide-react';
 import StudentDetailModal from '../components/StudentDetailModal';
 import { toast } from 'react-toastify';
 
@@ -38,6 +38,7 @@ const Students = () => {
     const [selectedAllowedLanguages, setSelectedAllowedLanguages] = useState([]);
     const [selectedExtraLanguages, setSelectedExtraLanguages] = useState([]);
     const [showExtraLanguages, setShowExtraLanguages] = useState(false);
+    const [extraLangSearch, setExtraLangSearch] = useState('');
 
     const initialFormState = {
         name: '',
@@ -212,6 +213,7 @@ const Students = () => {
             setFormData(initialFormState);
         }
         setShowExtraLanguages(false);
+        setExtraLangSearch('');
         setIsModalOpen(true);
     };
 
@@ -220,6 +222,7 @@ const Students = () => {
         setCurrentStudent(null);
         setFormData(initialFormState);
         setShowExtraLanguages(false);
+        setExtraLangSearch('');
     };
 
     // Filter students by name (client-side, across all loaded students)
@@ -321,11 +324,10 @@ const Students = () => {
                         onChange={(e) => handlePanelToggle(row, e.target.checked)}
                         className="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500 cursor-pointer accent-indigo-600"
                     />
-                    <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
-                        row.panel === 'local'
-                            ? 'bg-purple-100 text-purple-800'
-                            : 'bg-sky-100 text-sky-800'
-                    }`}>
+                    <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${row.panel === 'local'
+                        ? 'bg-purple-100 text-purple-800'
+                        : 'bg-sky-100 text-sky-800'
+                        }`}>
                         {row.panel === 'local' ? 'Local' : 'Live'}
                     </span>
                 </label>
@@ -595,26 +597,47 @@ const Students = () => {
                             const extraLanguages = formData.courseId
                                 ? languages.filter(lang => !selectedCourse?.allowedLanguageIds?.some(al => (al._id || al) === lang._id))
                                 : [];
+                            const searchQuery = extraLangSearch.trim().toLowerCase();
+                            const filteredExtraLanguages = searchQuery
+                                ? extraLanguages.filter(lang => lang.name?.toLowerCase().includes(searchQuery))
+                                : extraLanguages;
 
                             return (
-                                <div className="mt-2 grid grid-cols-2 gap-2 border border-indigo-100 bg-indigo-50/30 p-3 rounded-md max-h-40 overflow-y-auto">
-                                    {extraLanguages.map(lang => (
-                                        <label key={lang._id} className="flex items-center space-x-2 cursor-pointer">
+                                <div className="mt-2 border border-indigo-100 bg-indigo-50/30 p-3 rounded-md space-y-2">
+                                    {formData.courseId && extraLanguages.length > 0 && (
+                                        <div className="relative">
+                                            <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                             <input
-                                                type="checkbox"
-                                                checked={(formData.extraLanguageIds || []).includes(lang._id)}
-                                                onChange={() => handleExtraLanguageToggle(lang._id)}
-                                                className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
+                                                type="text"
+                                                value={extraLangSearch}
+                                                onChange={(e) => setExtraLangSearch(e.target.value)}
+                                                placeholder="Search extra language..."
+                                                className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-indigo-200 rounded-md focus:ring-indigo-500 focus:border-indigo-500 outline-none"
                                             />
-                                            <span className="text-sm text-gray-700">{lang.name}</span>
-                                        </label>
-                                    ))}
-                                    {formData.courseId && extraLanguages.length === 0 && (
-                                        <p className="text-xs text-gray-500 col-span-2">All languages are already part of this course.</p>
+                                        </div>
                                     )}
-                                    {!formData.courseId && (
-                                        <p className="text-xs text-gray-500 col-span-2">Select a course first.</p>
-                                    )}
+                                    <div className="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto">
+                                        {filteredExtraLanguages.map(lang => (
+                                            <label key={lang._id} className="flex items-center space-x-2 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={(formData.extraLanguageIds || []).includes(lang._id)}
+                                                    onChange={() => handleExtraLanguageToggle(lang._id)}
+                                                    className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
+                                                />
+                                                <span className="text-sm text-gray-700">{lang.name}</span>
+                                            </label>
+                                        ))}
+                                        {formData.courseId && extraLanguages.length === 0 && (
+                                            <p className="text-xs text-gray-500 col-span-2">All languages are already part of this course.</p>
+                                        )}
+                                        {formData.courseId && extraLanguages.length > 0 && filteredExtraLanguages.length === 0 && (
+                                            <p className="text-xs text-gray-500 col-span-2">No matching languages found.</p>
+                                        )}
+                                        {!formData.courseId && (
+                                            <p className="text-xs text-gray-500 col-span-2">Select a course first.</p>
+                                        )}
+                                    </div>
                                 </div>
                             );
                         })()}
