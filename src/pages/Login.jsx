@@ -1,4 +1,4 @@
-import { useState, useContext } from 'react';
+import { useState, useContext, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { signInWithGoogle, auth } from '../utils/firebase';
 import { GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
@@ -30,8 +30,31 @@ const Login = () => {
     const location = useLocation();
     const [error, setError] = useState(location.state?.message || '');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [firebaseAvailability, setFirebaseAvailability] = useState(null);
 
     const isStaffPath = location.pathname === '/login-staff';
+
+    const fetchFirebaseAvailability = async () => {
+        try {
+            const { data } = await api.get('/auth/firebase-availability');
+            setFirebaseAvailability(data);
+            return data;
+        } catch (err) {
+            console.warn('[Login] Could not check Firebase availability:', err);
+            return null;
+        }
+    };
+
+    useEffect(() => {
+        if (isStaffPath) return;
+        fetchFirebaseAvailability();
+
+        const handleFocus = () => {
+            fetchFirebaseAvailability();
+        };
+        window.addEventListener('focus', handleFocus);
+        return () => window.removeEventListener('focus', handleFocus);
+    }, [isStaffPath]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -66,14 +89,40 @@ const Login = () => {
         try {
             setIsSubmitting(true);
             setError('');
-            
-            // New users go straight to Firebase-2
-            const finalResult = await signInWithGoogle(2);
-            localStorage.setItem('firebase_project_association', '2');
-            
-            await processGoogleLoginResult(finalResult, 2);
+
+            // Use pre-fetched availability when available so popup opens within user gesture
+            const availability = firebaseAvailability || (await fetchFirebaseAvailability());
+
+            if (availability?.allFull) {
+                const fullMsg = 'All Firebase authentication slots are currently full. Please contact administrator.';
+                setError(fullMsg);
+                toast.error(fullMsg);
+                setIsSubmitting(false);
+                return;
+            }
+
+            let projectToUse = availability?.project || 1;
+            let finalResult;
+
+            try {
+                console.log(`[Login] New user routing to Firebase-${projectToUse}`);
+                finalResult = await signInWithGoogle(projectToUse);
+            } catch (err1) {
+                const isUserCancelled = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(err1?.code);
+                if (!isUserCancelled && projectToUse === 1 && availability?.firebase2Available) {
+                    console.warn('[Login] Firebase-1 sign-in failed, trying Firebase-2 fallback:', err1);
+                    projectToUse = 2;
+                    finalResult = await signInWithGoogle(2);
+                } else {
+                    throw err1;
+                }
+            }
+
+            localStorage.setItem('firebase_project_association', projectToUse.toString());
+            await processGoogleLoginResult(finalResult, projectToUse);
+            fetchFirebaseAvailability();
         } catch (err) {
-            console.error('[Login] New User Firebase-2 failed:', err);
+            console.error('[Login] New User Google login failed:', err);
             const errorMessage = err.response?.data?.message || err.message || 'Google Login failed';
             setError(errorMessage);
             toast.error(errorMessage);
@@ -92,18 +141,25 @@ const Login = () => {
             setError('');
 
             let finalResult;
-            let projectToUse = 2; // Default to Firebase-2 for new users
+            let projectToUse = firebaseAvailability?.project || 1;
 
             try {
                 const response = await api.post('/auth/check-email', { email: googleEmail });
                 if (response.data.exists && response.data.firebaseProject) {
                     projectToUse = response.data.firebaseProject;
                     console.log(`[Login] User found. Routing to Firebase-${projectToUse}`);
+                } else if (response.data.allFull) {
+                    const fullMsg = 'All Firebase authentication slots are currently full. Please contact administrator.';
+                    setError(fullMsg);
+                    toast.error(fullMsg);
+                    setIsSubmitting(false);
+                    return;
                 } else {
-                    console.log('[Login] New user. Routing to Firebase-2');
+                    projectToUse = response.data.availableProject || firebaseAvailability?.project || 1;
+                    console.log(`[Login] New user. Routing to Firebase-${projectToUse}`);
                 }
             } catch (checkErr) {
-                console.warn('[Login] Error checking email, defaulting to Firebase-2', checkErr);
+                console.warn('[Login] Error checking email, using fallback Firebase project:', projectToUse, checkErr);
             }
 
             try {
