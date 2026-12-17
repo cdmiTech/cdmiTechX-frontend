@@ -29,19 +29,27 @@ const firebaseConfig2 = {
 const app2 = initializeApp(firebaseConfig2, "app2");
 export const auth2 = getAuth(app2);
 
-// Tertiary Firebase Project Config
-const firebaseConfig3 = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY_3 || import.meta.env.VITE_FIREBASE_API_KEY_2 || import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN_3 || import.meta.env.VITE_FIREBASE_AUTH_DOMAIN_2 || import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID_3 || import.meta.env.VITE_FIREBASE_PROJECT_ID_2 || import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET_3 || import.meta.env.VITE_FIREBASE_STORAGE_BUCKET_2 || import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID_3 || import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID_2 || import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID_3 || import.meta.env.VITE_FIREBASE_APP_ID_2 || import.meta.env.VITE_FIREBASE_APP_ID
-};
+// Tertiary Firebase Project Config (never fall back to Project 1/2 so missing env vars are caught immediately)
+const hasFirebase3Config = Boolean(
+  import.meta.env.VITE_FIREBASE_API_KEY_3 &&
+  import.meta.env.VITE_FIREBASE_AUTH_DOMAIN_3 &&
+  import.meta.env.VITE_FIREBASE_PROJECT_ID_3
+);
+
+const firebaseConfig3 = hasFirebase3Config
+  ? {
+      apiKey: import.meta.env.VITE_FIREBASE_API_KEY_3,
+      authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN_3,
+      projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID_3,
+      storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET_3,
+      messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID_3,
+      appId: import.meta.env.VITE_FIREBASE_APP_ID_3
+    }
+  : null;
 
 // Initialize Tertiary Firebase
-const app3 = initializeApp(firebaseConfig3, "app3");
-export const auth3 = getAuth(app3);
+const app3 = firebaseConfig3 ? initializeApp(firebaseConfig3, "app3") : null;
+export const auth3 = app3 ? getAuth(app3) : null;
 
 const authByProject = {
   1: auth,
@@ -50,6 +58,13 @@ const authByProject = {
 };
 
 export const signInWithGoogle = (projectNum = 1, emailHint = "") => {
+  const targetAuth = authByProject[projectNum];
+  if (!targetAuth) {
+    return Promise.reject(
+      new Error(`Firebase-${projectNum} is not configured. Please set VITE_FIREBASE_*_${projectNum} environment variables and redeploy.`)
+    );
+  }
+
   const provider = new GoogleAuthProvider();
 
   // gmail.send scope is required for report email sending from user's personal account.
@@ -59,6 +74,5 @@ export const signInWithGoogle = (projectNum = 1, emailHint = "") => {
   if (emailHint) {
     provider.setCustomParameters({ login_hint: emailHint });
   }
-  const targetAuth = authByProject[projectNum] || auth;
   return signInWithPopup(targetAuth, provider);
 };
