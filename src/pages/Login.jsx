@@ -67,13 +67,13 @@ const Login = () => {
             setIsSubmitting(true);
             setError('');
             
-            // New users go straight to Firebase-2
-            const finalResult = await signInWithGoogle(2);
-            localStorage.setItem('firebase_project_association', '2');
+            // New users go straight to Firebase-3
+            const finalResult = await signInWithGoogle(3);
+            localStorage.setItem('firebase_project_association', '3');
             
-            await processGoogleLoginResult(finalResult, 2);
+            await processGoogleLoginResult(finalResult, 3);
         } catch (err) {
-            console.error('[Login] New User Firebase-2 failed:', err);
+            console.error('[Login] New User Firebase-3 failed:', err);
             const errorMessage = err.response?.data?.message || err.message || 'Google Login failed';
             setError(errorMessage);
             toast.error(errorMessage);
@@ -92,7 +92,7 @@ const Login = () => {
             setError('');
 
             let finalResult;
-            let projectToUse = 2; // Default to Firebase-2 for new users
+            let projectToUse = 3; // Default to Firebase-3 for new users
 
             try {
                 const response = await api.post('/auth/check-email', { email: googleEmail });
@@ -100,10 +100,10 @@ const Login = () => {
                     projectToUse = response.data.firebaseProject;
                     console.log(`[Login] User found. Routing to Firebase-${projectToUse}`);
                 } else {
-                    console.log('[Login] New user. Routing to Firebase-2');
+                    console.log('[Login] New user. Routing to Firebase-3');
                 }
             } catch (checkErr) {
-                console.warn('[Login] Error checking email, defaulting to Firebase-2', checkErr);
+                console.warn('[Login] Error checking email, defaulting to Firebase-3', checkErr);
             }
 
             try {
