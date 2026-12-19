@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Monitor, AlertTriangle, UserCheck, Clock, RotateCcw } from 'lucide-react';
+import { Monitor, AlertTriangle, UserCheck, Clock, RotateCcw, Search } from 'lucide-react';
 import { toast } from 'react-toastify';
 import api from '../utils/api';
 import Modal from './Modal';
@@ -59,6 +59,11 @@ const LabPcLayout = () => {
     const [demoStudentName, setDemoStudentName] = useState('');
     const [saving, setSaving] = useState(false);
 
+    // Panel student search & assign state
+    const [panelStudents, setPanelStudents] = useState([]);
+    const [loadingStudents, setLoadingStudents] = useState(false);
+    const [studentSearch, setStudentSearch] = useState('');
+
     const fetchPcOverview = async (batch = selectedBatch) => {
         setLoading(true);
         try {
@@ -79,9 +84,22 @@ const LabPcLayout = () => {
 
     const pcByNumber = new Map(pcs.map((pc) => [pc.pcNumber, pc]));
 
+    const fetchPanelStudents = async () => {
+        setLoadingStudents(true);
+        try {
+            const { data } = await api.get('/students?facultyId=all');
+            setPanelStudents(data || []);
+        } catch (error) {
+            console.error('Error fetching students:', error);
+        } finally {
+            setLoadingStudents(false);
+        }
+    };
+
     const openPcDialog = (pcNumber) => {
         const pc = pcByNumber.get(pcNumber) || { pcNumber, status: 'available', demoStudentName: '', student: null };
         setActivePc(pc);
+        setStudentSearch('');
         if (pc.status === 'demo') {
             setDialogMode('demo');
             setDemoStudentName(pc.demoStudentName || '');
@@ -89,12 +107,32 @@ const LabPcLayout = () => {
             setDialogMode('');
             setDemoStudentName('');
         }
+        if (pc.status === 'available' || pc.status === 'demo') {
+            fetchPanelStudents();
+        }
     };
 
     const closePcDialog = () => {
         setActivePc(null);
         setDialogMode('');
         setDemoStudentName('');
+        setStudentSearch('');
+    };
+
+    const handleAssignStudentToPc = async (student) => {
+        if (!activePc || saving) return;
+        setSaving(true);
+        try {
+            await api.put(`/students/${student._id}`, { pcNumber: activePc.pcNumber });
+            toast.success(`PC ${activePc.pcNumber} assigned to ${student.name}`);
+            closePcDialog();
+            await fetchPcOverview(selectedBatch);
+            fetchPanelStudents();
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Failed to assign student to PC');
+        } finally {
+            setSaving(false);
+        }
     };
 
     const handleUpdatePcStatus = async (status, nameOverride = '') => {
@@ -166,38 +204,15 @@ const LabPcLayout = () => {
 
     return (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-6 space-y-5">
-            {/* Header & Batch Filter */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div>
-                    <h2 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
-                        <Monitor className="w-5 h-5 text-indigo-600" />
-                        Lab PC System View
-                    </h2>
-                    <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-                        Click any available PC to mark Demo or Not Working for the selected batch.
-                    </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-2">
-                        <Clock className="w-4 h-4 text-indigo-600" />
-                        <label htmlFor="pc-batch-filter" className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                            Batch:
-                        </label>
-                        <select
-                            id="pc-batch-filter"
-                            value={selectedBatch}
-                            onChange={(e) => setSelectedBatch(e.target.value)}
-                            className="px-3 py-2 text-sm font-semibold text-gray-800 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none cursor-pointer"
-                        >
-                            {BATCH_OPTIONS.map((batch) => (
-                                <option key={batch} value={batch}>
-                                    {batch}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                </div>
+            {/* Header */}
+            <div>
+                <h2 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
+                    <Monitor className="w-5 h-5 text-indigo-600" />
+                    Lab PC System View
+                </h2>
+                <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+                    Click any available PC to mark Demo or Not Working for the selected batch.
+                </p>
             </div>
 
             {/* Batch-wise Counts & Legend */}
@@ -221,6 +236,31 @@ const LabPcLayout = () => {
                     <span className="w-2.5 h-2.5 rounded-full bg-gray-300"></span>
                     Left / Available: {summary.available}
                 </span>
+            </div>
+
+            {/* Batch Filter Chips (below status chips) */}
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                <span className="inline-flex items-center gap-1.5 text-gray-500 uppercase tracking-wider mr-1">
+                    <Clock className="w-3.5 h-3.5 text-indigo-600" />
+                    Batch:
+                </span>
+                {BATCH_OPTIONS.map((batch) => {
+                    const isActive = selectedBatch === batch;
+                    return (
+                        <button
+                            key={batch}
+                            type="button"
+                            onClick={() => setSelectedBatch(batch)}
+                            className={`px-3 py-1.5 rounded-lg border transition-all cursor-pointer active:scale-95 ${
+                                isActive
+                                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                    : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700'
+                            }`}
+                        >
+                            {batch}
+                        </button>
+                    );
+                })}
             </div>
 
             {/* 30-PC Room Map matching Paint layout (fluid, full height, no scroll) */}
@@ -317,87 +357,175 @@ const LabPcLayout = () => {
                             </div>
                         )}
 
-                        {(activePc.status === 'available' || activePc.status === 'demo') && (
-                            <div className="space-y-4">
-                                {activePc.status === 'demo' && (
-                                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
-                                        Currently seated (Demo): <strong>{activePc.demoStudentName}</strong>
-                                    </div>
-                                )}
+                        {(activePc.status === 'available' || activePc.status === 'demo') && (() => {
+                            const query = studentSearch.trim().toLowerCase();
+                            const activeList = panelStudents.filter((s) => !s.jobDone && !s.courseCompleted);
+                            const matchingInBatch = query
+                                ? activeList.filter(
+                                    (s) =>
+                                        s.batchTime === selectedBatch &&
+                                        s.name?.toLowerCase().includes(query)
+                                )
+                                : [];
+                            const matchingOtherBatches = query && matchingInBatch.length === 0
+                                ? activeList.filter(
+                                    (s) =>
+                                        s.batchTime !== selectedBatch &&
+                                        s.name?.toLowerCase().includes(query)
+                                )
+                                : [];
 
-                                <div className="grid grid-cols-2 gap-3">
-                                    <button
-                                        type="button"
-                                        onClick={() => setDialogMode('demo')}
-                                        className={`py-2.5 px-3 rounded-xl border-2 text-sm font-bold transition-all cursor-pointer ${
-                                            dialogMode === 'demo'
-                                                ? 'bg-amber-50 border-amber-400 text-amber-900'
-                                                : 'bg-white border-gray-200 text-gray-700 hover:border-amber-400'
-                                        }`}
-                                    >
-                                        Demo
-                                    </button>
-                                    <button
-                                        type="button"
-                                        disabled={saving}
-                                        onClick={() => handleUpdatePcStatus('not_working')}
-                                        className="py-2.5 px-3 rounded-xl border-2 border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 text-sm font-bold transition-all cursor-pointer disabled:opacity-50"
-                                    >
-                                        Not Working
-                                    </button>
-                                </div>
+                            return (
+                                <div className="space-y-4">
+                                    {activePc.status === 'demo' && (
+                                        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
+                                            Currently seated (Demo): <strong>{activePc.demoStudentName}</strong>
+                                        </div>
+                                    )}
 
-                                {dialogMode === 'demo' && (
-                                    <form
-                                        onSubmit={(e) => {
-                                            e.preventDefault();
-                                            handleUpdatePcStatus('demo', demoStudentName);
-                                        }}
-                                        className="space-y-3 pt-1"
-                                    >
-                                        <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                Student Name
-                                            </label>
+                                    {/* Search existing panel student to assign directly */}
+                                    <div className="space-y-2">
+                                        <label className="block text-xs font-bold uppercase tracking-wider text-gray-500">
+                                            Assign Student ({selectedBatch} Batch)
+                                        </label>
+                                        <div className="relative">
+                                            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                                             <input
                                                 type="text"
-                                                value={demoStudentName}
-                                                onChange={(e) => setDemoStudentName(e.target.value)}
-                                                placeholder="Enter demo student name"
-                                                autoFocus
-                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-amber-400/40 focus:border-amber-500 outline-none"
+                                                value={studentSearch}
+                                                onChange={(e) => setStudentSearch(e.target.value)}
+                                                placeholder="Search student name..."
+                                                className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none"
                                             />
                                         </div>
-                                        <div className="flex justify-end gap-2">
-                                            {activePc.status === 'demo' && (
+
+                                        {query && (
+                                            <div className="border border-gray-200 rounded-xl max-h-44 overflow-y-auto divide-y divide-gray-100 bg-gray-50/40">
+                                                {loadingStudents && panelStudents.length === 0 ? (
+                                                    <p className="p-3 text-xs text-gray-500 text-center">Loading students...</p>
+                                                ) : matchingInBatch.length > 0 ? (
+                                                    matchingInBatch.map((student) => (
+                                                        <button
+                                                            key={student._id}
+                                                            type="button"
+                                                            disabled={saving}
+                                                            onClick={() => handleAssignStudentToPc(student)}
+                                                            className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-indigo-50 transition-colors cursor-pointer disabled:opacity-50"
+                                                        >
+                                                            <div className="min-w-0">
+                                                                <p className="text-sm font-semibold text-gray-900 truncate">{student.name}</p>
+                                                                <p className="text-xs text-gray-500 truncate">
+                                                                    {student.courseId?.name || 'No Course'}
+                                                                    {student.facultyId?.name ? ` • ${student.facultyId.name}` : ''}
+                                                                </p>
+                                                            </div>
+                                                            <span className={`shrink-0 px-2 py-0.5 text-[11px] font-semibold rounded-full ${
+                                                                student.pcNumber
+                                                                    ? 'bg-emerald-100 text-emerald-700'
+                                                                    : 'bg-gray-200 text-gray-700'
+                                                            }`}>
+                                                                {student.pcNumber ? `PC ${student.pcNumber}` : 'Unassigned'}
+                                                            </span>
+                                                        </button>
+                                                    ))
+                                                ) : (
+                                                    <div className="p-3 text-xs text-gray-500 space-y-1">
+                                                        <p>No students found in <strong>{selectedBatch}</strong> batch.</p>
+                                                        {matchingOtherBatches.length > 0 && (
+                                                            <p className="text-[11px] text-amber-700">
+                                                                Found in other batch:{' '}
+                                                                {matchingOtherBatches
+                                                                    .slice(0, 3)
+                                                                    .map((s) => `${s.name} (${s.batchTime})`)
+                                                                    .join(', ')}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                                        <div className="h-px bg-gray-200 flex-1"></div>
+                                        <span>Or mark status</span>
+                                        <div className="h-px bg-gray-200 flex-1"></div>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <button
+                                            type="button"
+                                            onClick={() => setDialogMode('demo')}
+                                            className={`py-2.5 px-3 rounded-xl border-2 text-sm font-bold transition-all cursor-pointer ${
+                                                dialogMode === 'demo'
+                                                    ? 'bg-amber-50 border-amber-400 text-amber-900'
+                                                    : 'bg-white border-gray-200 text-gray-700 hover:border-amber-400'
+                                            }`}
+                                        >
+                                            Demo
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={saving}
+                                            onClick={() => handleUpdatePcStatus('not_working')}
+                                            className="py-2.5 px-3 rounded-xl border-2 border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 text-sm font-bold transition-all cursor-pointer disabled:opacity-50"
+                                        >
+                                            Not Working
+                                        </button>
+                                    </div>
+
+                                    {dialogMode === 'demo' && (
+                                        <form
+                                            onSubmit={(e) => {
+                                                e.preventDefault();
+                                                handleUpdatePcStatus('demo', demoStudentName);
+                                            }}
+                                            className="space-y-3 pt-1"
+                                        >
+                                            <div>
+                                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                                    Student Name
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={demoStudentName}
+                                                    onChange={(e) => setDemoStudentName(e.target.value)}
+                                                    placeholder="Enter demo student name"
+                                                    autoFocus
+                                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-amber-400/40 focus:border-amber-500 outline-none"
+                                                />
+                                            </div>
+                                            <div className="flex justify-end gap-2">
+                                                {activePc.status === 'demo' && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={saving}
+                                                        onClick={() => handleUpdatePcStatus('available')}
+                                                        className="px-3 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg mr-auto"
+                                                    >
+                                                        Clear Demo
+                                                    </button>
+                                                )}
                                                 <button
                                                     type="button"
-                                                    disabled={saving}
-                                                    onClick={() => handleUpdatePcStatus('available')}
-                                                    className="px-3 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg mr-auto"
+                                                    onClick={closePcDialog}
+                                                    className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg"
                                                 >
-                                                    Clear Demo
+                                                    Cancel
                                                 </button>
-                                            )}
-                                            <button
-                                                type="button"
-                                                onClick={closePcDialog}
-                                                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg"
-                                            >
-                                                Cancel
-                                            </button>
-                                            <button
-                                                type="submit"
-                                                disabled={saving}
-                                                className="px-4 py-2 text-sm font-semibold text-white bg-amber-500 hover:bg-amber-600 rounded-lg disabled:opacity-50"
-                                            >
-                                                {saving ? 'Saving...' : 'Save Demo'}
-                                            </button>
-                                        </div>
-                                    </form>
-                                )}
-                            </div>
-                        )}
+                                                <button
+                                                    type="submit"
+                                                    disabled={saving}
+                                                    className="px-4 py-2 text-sm font-semibold text-white bg-amber-500 hover:bg-amber-600 rounded-lg disabled:opacity-50"
+                                                >
+                                                    {saving ? 'Saving...' : 'Save Demo'}
+                                                </button>
+                                            </div>
+                                        </form>
+                                    )}
+                                </div>
+                            );
+                        })()}
                     </div>
                 )}
             </Modal>
