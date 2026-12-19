@@ -18,11 +18,12 @@ const getDefaultBatch = () => {
 };
 
 // Exact 30-PC room layout matching the physical lab map:
-// Right column top-to-bottom (1-5), Bottom row right-to-left (6-14), Middle row left-to-right (15-22), Top row right-to-left (23-30)
-const TOP_ROW_PCS = [30, 29, 28, 27, 26, 25, 24, 23];
-const MIDDLE_ROW_PCS = [15, 16, 17, 18, 19, 20, 21, 22];
-const BOTTOM_ROW_PCS = [14, 13, 12, 11, 10, 9, 8, 7, 6];
-const RIGHT_COL_PCS = [1, 2, 3, 4, 5];
+// Right column below top-right door (1-4), Bottom row right-to-left (5-14),
+// Middle desk lower row left-to-right (15-22), Middle desk upper row right-to-left (23-30)
+const RIGHT_COL_PCS = [1, 2, 3, 4];
+const BOTTOM_ROW_PCS = [14, 13, 12, 11, 10, 9, 8, 7, 6, 5];
+const MIDDLE_BOTTOM_ROW_PCS = [15, 16, 17, 18, 19, 20, 21, 22];
+const MIDDLE_TOP_ROW_PCS = [30, 29, 28, 27, 26, 25, 24, 23];
 
 const STATUS_STYLES = {
     assigned: {
@@ -123,11 +124,14 @@ const LabPcLayout = () => {
         if (!activePc || saving) return;
         setSaving(true);
         try {
-            await api.put(`/students/${student._id}`, { pcNumber: activePc.pcNumber });
-            toast.success(`PC ${activePc.pcNumber} assigned to ${student.name}`);
+            await api.put(`/pcs/${activePc.pcNumber}`, {
+                batchTime: selectedBatch,
+                status: 'assigned',
+                studentId: student._id
+            });
+            toast.success(`PC ${activePc.pcNumber} assigned to ${student.name} (${selectedBatch} batch)`);
             closePcDialog();
             await fetchPcOverview(selectedBatch);
-            fetchPanelStudents();
         } catch (error) {
             toast.error(error.response?.data?.message || 'Failed to assign student to PC');
         } finally {
@@ -208,11 +212,35 @@ const LabPcLayout = () => {
             <div>
                 <h2 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
                     <Monitor className="w-5 h-5 text-indigo-600" />
-                    Lab PC System View
+                    Lab System
                 </h2>
                 <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
                     Click any available PC to mark Demo or Not Working for the selected batch.
                 </p>
+            </div>
+
+            {/* Batch Filter Chips (above status chips) */}
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                <span className="inline-flex items-center gap-1.5 text-gray-500 uppercase tracking-wider mr-1">
+                    <Clock className="w-3.5 h-3.5 text-indigo-600" />
+                    Batch:
+                </span>
+                {BATCH_OPTIONS.map((batch) => {
+                    const isActive = selectedBatch === batch;
+                    return (
+                        <button
+                            key={batch}
+                            type="button"
+                            onClick={() => setSelectedBatch(batch)}
+                            className={`px-3 py-1.5 rounded-lg border transition-all cursor-pointer active:scale-95 ${isActive
+                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700'
+                                }`}
+                        >
+                            {batch}
+                        </button>
+                    );
+                })}
             </div>
 
             {/* Batch-wise Counts & Legend */}
@@ -238,62 +266,59 @@ const LabPcLayout = () => {
                 </span>
             </div>
 
-            {/* Batch Filter Chips (below status chips) */}
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                <span className="inline-flex items-center gap-1.5 text-gray-500 uppercase tracking-wider mr-1">
-                    <Clock className="w-3.5 h-3.5 text-indigo-600" />
-                    Batch:
-                </span>
-                {BATCH_OPTIONS.map((batch) => {
-                    const isActive = selectedBatch === batch;
-                    return (
-                        <button
-                            key={batch}
-                            type="button"
-                            onClick={() => setSelectedBatch(batch)}
-                            className={`px-3 py-1.5 rounded-lg border transition-all cursor-pointer active:scale-95 ${
-                                isActive
-                                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                                    : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700'
-                            }`}
-                        >
-                            {batch}
-                        </button>
-                    );
-                })}
-            </div>
-
-            {/* 30-PC Room Map matching Paint layout (fluid, full height, no scroll) */}
+            {/* 30-PC Room Map matching uploaded lab diagram with true semicircle desk end */}
             <div className={`w-full border-2 border-gray-800 rounded-xl bg-gray-50/40 p-2 sm:p-4 transition-opacity ${loading ? 'opacity-60' : 'opacity-100'}`}>
-                <div className="grid grid-cols-10 gap-1.5 sm:gap-2.5 items-stretch">
-                    {/* Left Section (9 cols): Top 8 + Long Partition + Middle 8 + Bottom 9 */}
-                    <div className="col-span-9 flex flex-col justify-between gap-2 sm:gap-3">
-                        {/* Top Row: 8 PCs */}
-                        <div className="grid grid-cols-8 gap-1.5 sm:gap-2.5">
-                            {TOP_ROW_PCS.map(renderPcBox)}
-                        </div>
+                <div
+                    className="grid gap-2 sm:gap-3 items-stretch"
+                    style={{ gridTemplateColumns: 'repeat(8, minmax(0, 1fr)) minmax(0, 1.15fr) minmax(0, 0.65fr) minmax(0, 1.25fr)' }}
+                >
+                    {/* Middle Double-Sided Desk (Cols 1-9) with true circular semicircle right end */}
+                    <div className="col-span-9 flex items-center">
+                        <div
+                            className="w-full border-2 border-gray-300 bg-white pl-2 sm:pl-3 pr-14 sm:pr-24 py-2 sm:py-2.5 flex flex-col justify-center gap-2 sm:gap-3"
+                            style={{
+                                borderTopLeftRadius: '12px',
+                                borderBottomLeftRadius: '12px',
+                                borderTopRightRadius: '9999px',
+                                borderBottomRightRadius: '9999px'
+                            }}
+                        >
+                            {/* Upper side of desk: 8 PCs (30 -> 23) */}
+                            <div className="grid grid-cols-8 gap-1.5 sm:gap-2">
+                                {MIDDLE_TOP_ROW_PCS.map(renderPcBox)}
+                            </div>
 
-                        {/* Center Horizontal Partition / Table */}
-                        <div className="border-2 border-gray-800 bg-white rounded-md h-8 sm:h-12 md:h-14 flex items-center justify-center">
-                            <span className="text-[9px] sm:text-[11px] font-bold tracking-widest uppercase text-gray-400 select-none text-center px-2">
-                                Lab Partition • Batch {selectedBatch}
-                            </span>
-                        </div>
+                            {/* Center divider line with diamond endpoints */}
+                            <div className="flex items-center px-0.5">
+                                <span className="w-2 h-2 bg-gray-400 rotate-45 shrink-0" />
+                                <span className="h-0.5 bg-gray-300 flex-1" />
+                                <span className="w-2 h-2 bg-gray-400 rotate-45 shrink-0" />
+                            </div>
 
-                        {/* Middle Row: 8 PCs */}
-                        <div className="grid grid-cols-8 gap-1.5 sm:gap-2.5">
-                            {MIDDLE_ROW_PCS.map(renderPcBox)}
-                        </div>
-
-                        {/* Bottom Row: 9 PCs */}
-                        <div className="grid grid-cols-9 gap-1.5 sm:gap-2.5 pt-1 sm:pt-2">
-                            {BOTTOM_ROW_PCS.map(renderPcBox)}
+                            {/* Lower side of desk: 8 PCs (15 -> 22) */}
+                            <div className="grid grid-cols-8 gap-1.5 sm:gap-2">
+                                {MIDDLE_BOTTOM_ROW_PCS.map(renderPcBox)}
+                            </div>
                         </div>
                     </div>
 
-                    {/* Right Column (1 col): 5 PCs stacked vertically */}
-                    <div className="col-span-1 flex flex-col justify-between gap-1.5 sm:gap-2.5">
+                    {/* Walking Aisle (Col 10) */}
+                    <div className="col-span-1" />
+
+                    {/* Right-Wall Desk (Col 11): 4 PCs (1 -> 4) */}
+                    <div className="col-span-1 border-2 border-gray-300 bg-white rounded-xl p-1.5 sm:p-2 flex flex-col justify-center gap-1.5 sm:gap-2">
                         {RIGHT_COL_PCS.map(renderPcBox)}
+                    </div>
+
+                    {/* Bottom Row after aisle space: Bottom-left Door Space (Col 1) + Bottom Desk 10 PCs (Cols 2-11) */}
+                    <div
+                        className="col-span-11 mt-3 sm:mt-5 grid gap-1.5 sm:gap-2 items-stretch"
+                        style={{ gridTemplateColumns: 'repeat(8, minmax(0, 1fr)) minmax(0, 1.15fr) minmax(0, 0.65fr) minmax(0, 1.25fr)' }}
+                    >
+                        <div className="col-span-1" />
+                        <div className="col-span-10 border-2 border-gray-300 bg-white rounded-xl p-1.5 sm:p-2.5 grid grid-cols-10 gap-1.5 sm:gap-2">
+                            {BOTTOM_ROW_PCS.map(renderPcBox)}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -308,7 +333,7 @@ const LabPcLayout = () => {
                 {activePc && (
                     <div className="space-y-4">
                         {activePc.status === 'assigned' && (
-                            <div className="space-y-3">
+                            <div className="space-y-4">
                                 <div className="flex items-center gap-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
                                     <UserCheck className="w-6 h-6 text-emerald-600 shrink-0" />
                                     <div>
@@ -317,13 +342,28 @@ const LabPcLayout = () => {
                                     </div>
                                 </div>
                                 <div className="text-sm text-gray-600 space-y-1 px-1">
-                                    <p><span className="font-semibold text-gray-800">Batch:</span> {activePc.student?.batchTime}</p>
+                                    <p><span className="font-semibold text-gray-800">Seat Batch:</span> {selectedBatch}</p>
+                                    <p><span className="font-semibold text-gray-800">Account Batch:</span> {activePc.student?.batchTime || '-'}</p>
                                     <p><span className="font-semibold text-gray-800">Course:</span> {activePc.student?.courseName || '-'}</p>
                                     <p><span className="font-semibold text-gray-800">Faculty:</span> {activePc.student?.facultyName || '-'}</p>
                                 </div>
-                                <p className="text-xs text-gray-400">
-                                    To change or remove this assignment, edit the student in Student Management.
-                                </p>
+                                <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                                    <button
+                                        type="button"
+                                        onClick={closePcDialog}
+                                        className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg"
+                                    >
+                                        Close
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={saving}
+                                        onClick={() => handleUpdatePcStatus('available')}
+                                        className="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg disabled:opacity-50"
+                                    >
+                                        {saving ? 'Removing...' : 'Unassign PC'}
+                                    </button>
+                                </div>
                             </div>
                         )}
 
@@ -359,20 +399,19 @@ const LabPcLayout = () => {
 
                         {(activePc.status === 'available' || activePc.status === 'demo') && (() => {
                             const query = studentSearch.trim().toLowerCase();
-                            const activeList = panelStudents.filter((s) => !s.jobDone && !s.courseCompleted);
-                            const matchingInBatch = query
-                                ? activeList.filter(
-                                    (s) =>
-                                        s.batchTime === selectedBatch &&
-                                        s.name?.toLowerCase().includes(query)
-                                )
-                                : [];
-                            const matchingOtherBatches = query && matchingInBatch.length === 0
-                                ? activeList.filter(
-                                    (s) =>
-                                        s.batchTime !== selectedBatch &&
-                                        s.name?.toLowerCase().includes(query)
-                                )
+                            const matchingStudents = query
+                                ? panelStudents
+                                    .filter(
+                                        (s) =>
+                                            !s.jobDone &&
+                                            !s.courseCompleted &&
+                                            s.name?.toLowerCase().includes(query)
+                                    )
+                                    .sort((a, b) => {
+                                        const aInBatch = a.batchTime === selectedBatch ? 0 : 1;
+                                        const bInBatch = b.batchTime === selectedBatch ? 0 : 1;
+                                        return aInBatch - bInBatch;
+                                    })
                                 : [];
 
                             return (
@@ -383,7 +422,7 @@ const LabPcLayout = () => {
                                         </div>
                                     )}
 
-                                    {/* Search existing panel student to assign directly */}
+                                    {/* Search existing panel student (all batches) to assign directly */}
                                     <div className="space-y-2">
                                         <label className="block text-xs font-bold uppercase tracking-wider text-gray-500">
                                             Assign Student ({selectedBatch} Batch)
@@ -403,44 +442,41 @@ const LabPcLayout = () => {
                                             <div className="border border-gray-200 rounded-xl max-h-44 overflow-y-auto divide-y divide-gray-100 bg-gray-50/40">
                                                 {loadingStudents && panelStudents.length === 0 ? (
                                                     <p className="p-3 text-xs text-gray-500 text-center">Loading students...</p>
-                                                ) : matchingInBatch.length > 0 ? (
-                                                    matchingInBatch.map((student) => (
-                                                        <button
-                                                            key={student._id}
-                                                            type="button"
-                                                            disabled={saving}
-                                                            onClick={() => handleAssignStudentToPc(student)}
-                                                            className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-indigo-50 transition-colors cursor-pointer disabled:opacity-50"
-                                                        >
-                                                            <div className="min-w-0">
-                                                                <p className="text-sm font-semibold text-gray-900 truncate">{student.name}</p>
-                                                                <p className="text-xs text-gray-500 truncate">
-                                                                    {student.courseId?.name || 'No Course'}
-                                                                    {student.facultyId?.name ? ` • ${student.facultyId.name}` : ''}
-                                                                </p>
-                                                            </div>
-                                                            <span className={`shrink-0 px-2 py-0.5 text-[11px] font-semibold rounded-full ${
-                                                                student.pcNumber
+                                                ) : matchingStudents.length > 0 ? (
+                                                    matchingStudents.map((student) => {
+                                                        const seatInCurrentBatch = pcs.find(
+                                                            (p) => p.status === 'assigned' && p.student?._id === student._id
+                                                        );
+                                                        return (
+                                                            <button
+                                                                key={student._id}
+                                                                type="button"
+                                                                disabled={saving}
+                                                                onClick={() => handleAssignStudentToPc(student)}
+                                                                className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-indigo-50 transition-colors cursor-pointer disabled:opacity-50"
+                                                            >
+                                                                <div className="min-w-0">
+                                                                    <p className="text-sm font-semibold text-gray-900 truncate">{student.name}</p>
+                                                                    <p className="text-xs text-gray-500 truncate">
+                                                                        {student.batchTime || 'No Batch'}
+                                                                        {' • '}
+                                                                        {student.courseId?.name || 'No Course'}
+                                                                        {student.facultyId?.name ? ` • ${student.facultyId.name}` : ''}
+                                                                    </p>
+                                                                </div>
+                                                                <span className={`shrink-0 px-2 py-0.5 text-[11px] font-semibold rounded-full ${seatInCurrentBatch
                                                                     ? 'bg-emerald-100 text-emerald-700'
                                                                     : 'bg-gray-200 text-gray-700'
-                                                            }`}>
-                                                                {student.pcNumber ? `PC ${student.pcNumber}` : 'Unassigned'}
-                                                            </span>
-                                                        </button>
-                                                    ))
+                                                                    }`}>
+                                                                    {seatInCurrentBatch ? `PC ${seatInCurrentBatch.pcNumber}` : 'Available'}
+                                                                </span>
+                                                            </button>
+                                                        );
+                                                    })
                                                 ) : (
-                                                    <div className="p-3 text-xs text-gray-500 space-y-1">
-                                                        <p>No students found in <strong>{selectedBatch}</strong> batch.</p>
-                                                        {matchingOtherBatches.length > 0 && (
-                                                            <p className="text-[11px] text-amber-700">
-                                                                Found in other batch:{' '}
-                                                                {matchingOtherBatches
-                                                                    .slice(0, 3)
-                                                                    .map((s) => `${s.name} (${s.batchTime})`)
-                                                                    .join(', ')}
-                                                            </p>
-                                                        )}
-                                                    </div>
+                                                    <p className="p-3 text-xs text-gray-500 text-center">
+                                                        No matching students found.
+                                                    </p>
                                                 )}
                                             </div>
                                         )}
@@ -456,11 +492,10 @@ const LabPcLayout = () => {
                                         <button
                                             type="button"
                                             onClick={() => setDialogMode('demo')}
-                                            className={`py-2.5 px-3 rounded-xl border-2 text-sm font-bold transition-all cursor-pointer ${
-                                                dialogMode === 'demo'
-                                                    ? 'bg-amber-50 border-amber-400 text-amber-900'
-                                                    : 'bg-white border-gray-200 text-gray-700 hover:border-amber-400'
-                                            }`}
+                                            className={`py-2.5 px-3 rounded-xl border-2 text-sm font-bold transition-all cursor-pointer ${dialogMode === 'demo'
+                                                ? 'bg-amber-50 border-amber-400 text-amber-900'
+                                                : 'bg-white border-gray-200 text-gray-700 hover:border-amber-400'
+                                                }`}
                                         >
                                             Demo
                                         </button>
