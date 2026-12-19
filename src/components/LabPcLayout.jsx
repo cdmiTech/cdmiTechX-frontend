@@ -151,13 +151,15 @@ const LabPcLayout = () => {
                 type="button"
                 onClick={() => openPcDialog(pcNumber)}
                 title={titleText}
-                className={`w-full aspect-square border sm:border-2 rounded-md sm:rounded-lg flex flex-col items-center justify-center p-0.5 sm:p-1 transition-all cursor-pointer shadow-xs active:scale-95 overflow-hidden ${style.box}`}
+                className={`w-full h-11 sm:h-12 border sm:border-2 rounded-md sm:rounded-lg flex flex-col items-center justify-center px-1 py-0.5 transition-all cursor-pointer shadow-xs active:scale-95 overflow-hidden ${style.box}`}
             >
-                <Monitor className={`w-3.5 h-3.5 sm:w-4 sm:h-4 md:w-5 md:h-5 shrink-0 ${style.icon}`} />
-                <span className="text-[9px] sm:text-[10px] md:text-[11px] font-bold leading-tight mt-0.5">
-                    {pcNumber}
-                </span>
-                <span className="hidden sm:block text-[8px] md:text-[9px] font-medium leading-tight truncate max-w-full px-0.5 opacity-90">
+                <div className="flex items-center gap-1">
+                    <Monitor className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${style.icon}`} />
+                    <span className="text-[10px] sm:text-xs font-bold leading-none">
+                        {pcNumber}
+                    </span>
+                </div>
+                <span className="hidden sm:block text-[9px] font-medium leading-tight truncate max-w-full mt-0.5 opacity-90">
                     {subLabel}
                 </span>
             </button>
@@ -165,21 +167,44 @@ const LabPcLayout = () => {
     };
 
     return (
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-6 space-y-5">
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-5 space-y-3.5">
             {/* Header & Batch Filter */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                    <h2 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
+                    <h2 className="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
                         <Monitor className="w-5 h-5 text-indigo-600" />
                         Lab PC System View
                     </h2>
-                    <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+                    <p className="text-xs text-gray-500 mt-0.5">
                         Click any available PC to mark Demo or Not Working for the selected batch.
                     </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
+                    {/* Batch-wise Counts & Legend */}
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                        <span className="px-2.5 py-1 rounded-lg bg-gray-100 text-gray-700 border border-gray-200">
+                            Total: {summary.total}
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            Assigned: {summary.assigned}
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-300">
+                            <span className="w-2 h-2 rounded-full bg-amber-400"></span>
+                            Demo: {summary.demo}
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-800 border border-rose-200">
+                            <span className="w-2 h-2 rounded-full bg-rose-500"></span>
+                            Not Working: {summary.notWorking}
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-gray-700 border border-gray-300">
+                            <span className="w-2 h-2 rounded-full bg-gray-300"></span>
+                            Left: {summary.available}
+                        </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
                         <Clock className="w-4 h-4 text-indigo-600" />
                         <label htmlFor="pc-batch-filter" className="text-xs font-bold uppercase tracking-wider text-gray-500">
                             Batch:
@@ -188,7 +213,7 @@ const LabPcLayout = () => {
                             id="pc-batch-filter"
                             value={selectedBatch}
                             onChange={(e) => setSelectedBatch(e.target.value)}
-                            className="px-3 py-2 text-sm font-semibold text-gray-800 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none cursor-pointer"
+                            className="px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-gray-800 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none cursor-pointer"
                         >
                             {BATCH_OPTIONS.map((batch) => (
                                 <option key={batch} value={batch}>
@@ -200,59 +225,36 @@ const LabPcLayout = () => {
                 </div>
             </div>
 
-            {/* Batch-wise Counts & Legend */}
-            <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold">
-                <span className="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 border border-gray-200">
-                    Total: {summary.total}
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                    Assigned: {summary.assigned}
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-300">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-                    Demo: {summary.demo}
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 text-rose-800 border border-rose-200">
-                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-                    Not Working: {summary.notWorking}
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-gray-700 border border-gray-300">
-                    <span className="w-2.5 h-2.5 rounded-full bg-gray-300"></span>
-                    Left / Available: {summary.available}
-                </span>
-            </div>
-
-            {/* 30-PC Room Map matching Paint layout (fluid, no scroll) */}
-            <div className={`w-full border-2 border-gray-800 rounded-xl bg-gray-50/40 p-2 sm:p-4 transition-opacity ${loading ? 'opacity-60' : 'opacity-100'}`}>
-                <div className="grid grid-cols-10 gap-1.5 sm:gap-2.5 items-stretch">
+            {/* 30-PC Room Map matching Paint layout (fluid, compact, no scroll) */}
+            <div className={`w-full border-2 border-gray-800 rounded-xl bg-gray-50/40 p-2 sm:p-3 transition-opacity ${loading ? 'opacity-60' : 'opacity-100'}`}>
+                <div className="grid grid-cols-10 gap-1.5 sm:gap-2 items-stretch">
                     {/* Left Section (9 cols): Top 8 + Long Partition + Middle 8 + Bottom 9 */}
-                    <div className="col-span-9 flex flex-col justify-between gap-2 sm:gap-3">
+                    <div className="col-span-9 flex flex-col justify-between gap-1.5 sm:gap-2">
                         {/* Top Row: 8 PCs */}
-                        <div className="grid grid-cols-8 gap-1.5 sm:gap-2.5">
+                        <div className="grid grid-cols-8 gap-1.5 sm:gap-2">
                             {TOP_ROW_PCS.map(renderPcBox)}
                         </div>
 
                         {/* Center Horizontal Partition / Table */}
-                        <div className="border-2 border-gray-800 bg-white rounded-md h-8 sm:h-12 md:h-14 flex items-center justify-center">
-                            <span className="text-[9px] sm:text-[11px] font-bold tracking-widest uppercase text-gray-400 select-none text-center px-2">
+                        <div className="border-2 border-gray-800 bg-white rounded-md h-7 sm:h-9 flex items-center justify-center">
+                            <span className="text-[9px] sm:text-[10px] font-bold tracking-widest uppercase text-gray-400 select-none text-center px-2">
                                 Lab Partition • Batch {selectedBatch}
                             </span>
                         </div>
 
                         {/* Middle Row: 8 PCs */}
-                        <div className="grid grid-cols-8 gap-1.5 sm:gap-2.5">
+                        <div className="grid grid-cols-8 gap-1.5 sm:gap-2">
                             {MIDDLE_ROW_PCS.map(renderPcBox)}
                         </div>
 
                         {/* Bottom Row: 9 PCs */}
-                        <div className="grid grid-cols-9 gap-1.5 sm:gap-2.5 pt-1 sm:pt-2">
+                        <div className="grid grid-cols-9 gap-1.5 sm:gap-2 pt-0.5 sm:pt-1">
                             {BOTTOM_ROW_PCS.map(renderPcBox)}
                         </div>
                     </div>
 
                     {/* Right Column (1 col): 5 PCs stacked vertically */}
-                    <div className="col-span-1 flex flex-col justify-between gap-1.5 sm:gap-2.5">
+                    <div className="col-span-1 flex flex-col justify-between gap-1.5 sm:gap-2">
                         {RIGHT_COL_PCS.map(renderPcBox)}
                     </div>
                 </div>
