@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import api from '../utils/api';
 import { Users, BookOpen, Languages, ListTree, HelpCircle, FileText } from 'lucide-react';
+import LabPcLayout from '../components/LabPcLayout';
 
 const Dashboard = () => {
     const [stats, setStats] = useState({
@@ -53,6 +54,8 @@ const Dashboard = () => {
                     </div>
                 ))}
             </div>
+
+            <LabPcLayout />
         </div>
     );
 };

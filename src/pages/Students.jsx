@@ -39,6 +39,7 @@ const Students = () => {
     const [selectedExtraLanguages, setSelectedExtraLanguages] = useState([]);
     const [showExtraLanguages, setShowExtraLanguages] = useState(false);
     const [extraLangSearch, setExtraLangSearch] = useState('');
+    const [pcList, setPcList] = useState([]);
 
     const initialFormState = {
         name: '',
@@ -50,7 +51,8 @@ const Students = () => {
         courseId: '',
         allowedLanguageIds: [],
         extraLanguageIds: [],
-        panel: 'live'
+        panel: 'live',
+        pcNumber: ''
         // facultyId is NOT in initialFormState intentionally (only shown in edit modal)
     };
 
@@ -101,6 +103,28 @@ const Students = () => {
     useEffect(() => {
         fetchData();
     }, []);
+
+    useEffect(() => {
+        if (!isModalOpen || !formData.batchTime) {
+            setPcList([]);
+            return;
+        }
+        let cancelled = false;
+        const fetchBatchPcs = async () => {
+            try {
+                const { data } = await api.get(`/pcs?batchTime=${encodeURIComponent(formData.batchTime)}`);
+                if (!cancelled) {
+                    setPcList(data.pcs || []);
+                }
+            } catch (error) {
+                console.error('Error fetching PC list:', error);
+            }
+        };
+        fetchBatchPcs();
+        return () => {
+            cancelled = true;
+        };
+    }, [isModalOpen, formData.batchTime]);
 
     const handleFacultyFilterChange = (e) => {
         const fid = e.target.value;
@@ -206,7 +230,8 @@ const Students = () => {
                 allowedLanguageIds: (student.allowedLanguageIds || []).map(l => l._id || l),
                 extraLanguageIds: (student.extraLanguageIds || []).map(l => l._id || l),
                 facultyId: student.facultyId?._id || student.facultyId || '',
-                panel: student.panel || 'live'
+                panel: student.panel || 'live',
+                pcNumber: student.pcNumber ? String(student.pcNumber) : ''
             });
         } else {
             setCurrentStudent(null);
@@ -658,6 +683,46 @@ const Students = () => {
                                 {faculties.map(f => (
                                     <option key={f._id} value={f._id}>{f.name}</option>
                                 ))}
+                            </select>
+                        </div>
+                    )}
+
+                    {/* PC Assign dropdown (1 to 30) — shown when editing student */}
+                    {currentStudent && (
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700">
+                                PC Assign <span className="text-gray-400 text-xs">(1 to 30)</span>
+                            </label>
+                            <select
+                                name="pcNumber"
+                                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500"
+                                value={formData.pcNumber || ''}
+                                onChange={handleChange}
+                            >
+                                <option value="">Not Assigned</option>
+                                {Array.from({ length: 30 }, (_, idx) => {
+                                    const num = idx + 1;
+                                    const pcInfo = pcList.find(p => p.pcNumber === num);
+                                    const isOwnCurrentPc = pcInfo?.status === 'assigned' && pcInfo?.student?._id === currentStudent._id;
+                                    const isOtherAssigned = pcInfo?.status === 'assigned' && !isOwnCurrentPc;
+                                    const isNotWorking = pcInfo?.status === 'not_working';
+
+                                    let suffix = '';
+                                    if (isOwnCurrentPc) suffix = ' (Current)';
+                                    else if (isOtherAssigned) suffix = ` (Assigned: ${pcInfo.student?.name || 'Student'})`;
+                                    else if (pcInfo?.status === 'demo') suffix = ` (Demo: ${pcInfo.demoStudentName})`;
+                                    else if (isNotWorking) suffix = ' (Not Working)';
+
+                                    return (
+                                        <option
+                                            key={num}
+                                            value={String(num)}
+                                            disabled={isOtherAssigned || isNotWorking}
+                                        >
+                                            PC {num}{suffix}
+                                        </option>
+                                    );
+                                })}
                             </select>
                         </div>
                     )}
