@@ -151,11 +151,13 @@ const LabPcLayout = () => {
                 type="button"
                 onClick={() => openPcDialog(pcNumber)}
                 title={titleText}
-                className={`w-full aspect-square border-2 rounded-lg flex flex-col items-center justify-center p-1 transition-all cursor-pointer shadow-xs active:scale-95 ${style.box}`}
+                className={`w-full aspect-square border sm:border-2 rounded-md sm:rounded-lg flex flex-col items-center justify-center p-0.5 sm:p-1 transition-all cursor-pointer shadow-xs active:scale-95 overflow-hidden ${style.box}`}
             >
-                <Monitor className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${style.icon}`} />
-                <span className="text-[11px] font-bold leading-tight mt-0.5">PC {pcNumber}</span>
-                <span className="text-[9px] font-medium leading-tight truncate max-w-full px-0.5 opacity-90">
+                <Monitor className={`w-3.5 h-3.5 sm:w-4 sm:h-4 md:w-5 md:h-5 shrink-0 ${style.icon}`} />
+                <span className="text-[9px] sm:text-[10px] md:text-[11px] font-bold leading-tight mt-0.5">
+                    {pcNumber}
+                </span>
+                <span className="hidden sm:block text-[8px] md:text-[9px] font-medium leading-tight truncate max-w-full px-0.5 opacity-90">
                     {subLabel}
                 </span>
             </button>
@@ -221,39 +223,37 @@ const LabPcLayout = () => {
                 </span>
             </div>
 
-            {/* 30-PC Room Map matching Paint layout */}
-            <div className="overflow-x-auto pb-1">
-                <div className={`min-w-[820px] border-2 border-gray-800 rounded-xl bg-gray-50/40 p-4 transition-opacity ${loading ? 'opacity-60' : 'opacity-100'}`}>
-                    <div className="grid grid-cols-[1fr_76px] gap-4 items-stretch">
-                        {/* Left Section: Top 8 + Long Partition + Middle 8 + Bottom 9 */}
-                        <div className="flex flex-col justify-between gap-3">
-                            {/* Top Row: 8 PCs */}
-                            <div className="grid grid-cols-8 gap-2.5">
-                                {TOP_ROW_PCS.map(renderPcBox)}
-                            </div>
-
-                            {/* Center Horizontal Partition / Table */}
-                            <div className="border-2 border-gray-800 bg-white rounded-md h-12 sm:h-14 flex items-center justify-center">
-                                <span className="text-[11px] font-bold tracking-widest uppercase text-gray-400 select-none">
-                                    Lab Partition • Batch {selectedBatch}
-                                </span>
-                            </div>
-
-                            {/* Middle Row: 8 PCs */}
-                            <div className="grid grid-cols-8 gap-2.5">
-                                {MIDDLE_ROW_PCS.map(renderPcBox)}
-                            </div>
-
-                            {/* Bottom Row: 9 PCs */}
-                            <div className="grid grid-cols-9 gap-2.5 pt-2">
-                                {BOTTOM_ROW_PCS.map(renderPcBox)}
-                            </div>
+            {/* 30-PC Room Map matching Paint layout (fluid, no scroll) */}
+            <div className={`w-full border-2 border-gray-800 rounded-xl bg-gray-50/40 p-2 sm:p-4 transition-opacity ${loading ? 'opacity-60' : 'opacity-100'}`}>
+                <div className="grid grid-cols-10 gap-1.5 sm:gap-2.5 items-stretch">
+                    {/* Left Section (9 cols): Top 8 + Long Partition + Middle 8 + Bottom 9 */}
+                    <div className="col-span-9 flex flex-col justify-between gap-2 sm:gap-3">
+                        {/* Top Row: 8 PCs */}
+                        <div className="grid grid-cols-8 gap-1.5 sm:gap-2.5">
+                            {TOP_ROW_PCS.map(renderPcBox)}
                         </div>
 
-                        {/* Right Column: 5 PCs stacked vertically */}
-                        <div className="flex flex-col justify-between gap-2.5">
-                            {RIGHT_COL_PCS.map(renderPcBox)}
+                        {/* Center Horizontal Partition / Table */}
+                        <div className="border-2 border-gray-800 bg-white rounded-md h-8 sm:h-12 md:h-14 flex items-center justify-center">
+                            <span className="text-[9px] sm:text-[11px] font-bold tracking-widest uppercase text-gray-400 select-none text-center px-2">
+                                Lab Partition • Batch {selectedBatch}
+                            </span>
                         </div>
+
+                        {/* Middle Row: 8 PCs */}
+                        <div className="grid grid-cols-8 gap-1.5 sm:gap-2.5">
+                            {MIDDLE_ROW_PCS.map(renderPcBox)}
+                        </div>
+
+                        {/* Bottom Row: 9 PCs */}
+                        <div className="grid grid-cols-9 gap-1.5 sm:gap-2.5 pt-1 sm:pt-2">
+                            {BOTTOM_ROW_PCS.map(renderPcBox)}
+                        </div>
+                    </div>
+
+                    {/* Right Column (1 col): 5 PCs stacked vertically */}
+                    <div className="col-span-1 flex flex-col justify-between gap-1.5 sm:gap-2.5">
+                        {RIGHT_COL_PCS.map(renderPcBox)}
                     </div>
                 </div>
             </div>
