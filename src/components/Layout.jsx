@@ -37,7 +37,7 @@ const Layout = () => {
             )}
 
             {/* Main Content */}
-            <main className="flex-1 p-4 lg:p-8 overflow-y-auto h-screen w-full pt-20 lg:pt-8 bg-gray-50/50">
+            <main className="flex-1 p-4 lg:p-8 min-h-screen w-full pt-20 lg:pt-8 bg-gray-50/50">
                 <div className="max-w-7xl mx-auto">
                     <Outlet />
                 </div>

@@ -86,7 +86,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     return (
         <aside
             className={`
-                fixed inset-y-0 left-0 bg-gray-900 text-white w-64 flex flex-col z-50 transition-transform duration-300 ease-in-out lg:static lg:translate-x-0
+                fixed inset-y-0 left-0 bg-gray-900 text-white w-64 flex flex-col z-50 transition-transform duration-300 ease-in-out overflow-y-auto lg:overflow-visible lg:static lg:translate-x-0
                 ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
             `}
         >
@@ -99,7 +99,7 @@ const Sidebar = ({ isOpen, onClose }) => {
                     <X className="w-6 h-6" />
                 </button>
             </div>
-            <nav className="flex-1 p-4 space-y-2 overflow-y-auto custom-scrollbar">
+            <nav className="flex-1 p-4 space-y-2">
                 {links.map((link) => (
                     <NavLink
                         key={link.path}
